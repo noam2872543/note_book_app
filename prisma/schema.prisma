@@ -1,0 +1,159 @@
+// MV (Modern Vellum) — full data schema
+// users / folders / notebooks / pages / strokes / elements / tags / assets
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String     @id @default(cuid())
+  email           String     @unique
+  passwordHash    String
+  displayName     String
+  themePreference String     @default("light")
+  createdAt       DateTime   @default(now())
+  folders         Folder[]
+  notebooks       Notebook[]
+  tags            Tag[]
+  assets          Asset[]
+}
+
+model Folder {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Folder?    @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Folder[]   @relation("FolderTree")
+  notebooks Notebook[]
+  name      String
+  color     String     @default("#7C583E")
+  icon      String     @default("📁")
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @default(now())
+
+  @@index([userId, parentId])
+}
+
+model Notebook {
+  id               String        @id @default(cuid())
+  userId           String
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folderId         String?
+  folder           Folder?       @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  title            String
+  coverConfigJson  String        @default("{}")
+  defaultPaperType String        @default("ruled")
+  defaultPaperTint String        @default("cream")
+  direction        String        @default("rtl")
+  pageSize         String        @default("a4p")
+  pageWidth        Int           @default(794)
+  pageHeight       Int           @default(1123)
+  isFavorite       Boolean       @default(false)
+  isTrashed        Boolean       @default(false)
+  trashedAt        DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @default(now())
+  pages            Page[]
+  tags             NotebookTag[]
+
+  @@index([userId, isTrashed, updatedAt])
+  @@index([userId, title])
+}
+
+model Page {
+  id                String   @id @default(cuid())
+  notebookId        String
+  notebook          Notebook @relation(fields: [notebookId], references: [id], onDelete: Cascade)
+  pageIndex         Int
+  width             Int
+  height            Int
+  paperType         String
+  paperTint         String
+  backgroundAssetId String?
+  backgroundDataUrl String?
+  pdfPageNumber     Int?
+  isBookmarked      Boolean  @default(false)
+  thumbnailDataUrl  String   @default("")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @default(now())
+  strokes           Stroke[]
+  elements          Element[]
+
+  @@index([notebookId, pageIndex])
+}
+
+model Stroke {
+  id         String   @id @default(cuid())
+  pageId     String
+  page       Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  toolType   String
+  color      String
+  width      Float
+  opacity    Float    @default(1)
+  blendMode  String   @default("source-over")
+  pointsJson String
+  bboxJson   String
+  shapeJson  String?
+  zIndex     Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now())
+
+  @@index([pageId])
+}
+
+model Element {
+  id             String   @id @default(cuid())
+  pageId         String
+  page           Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  type           String
+  x              Float
+  y              Float
+  width          Float
+  height         Float
+  rotation       Float    @default(0)
+  contentJson    String
+  plainTextIndex String   @default("")
+  zIndex         Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now())
+
+  @@index([pageId])
+  @@index([plainTextIndex])
+}
+
+model Tag {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  color     String
+  notebooks NotebookTag[]
+
+  @@unique([userId, name])
+}
+
+model NotebookTag {
+  notebookId String
+  tagId      String
+  notebook   Notebook @relation(fields: [notebookId], references: [id], onDelete: Cascade)
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([notebookId, tagId])
+  @@index([tagId])
+}
+
+model Asset {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mime      String
+  size      Int
+  createdAt DateTime @default(now())
+}
